@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\PayrollImportRequest;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use App\Http\Requests\PayrollRequest;
 use Illuminate\Support\Facades\Log;
 use App\Imports\PayrollImport;
@@ -22,6 +24,7 @@ class PayrollController extends Controller
     {
         $search = $request->search;
         $period = $request->string('period')->trim()->toString();
+        $missingEmailOnly = $request->boolean('missing_email');
         $companyId = $request->user()->company_id;
 
         $payrolls = Payroll::with([
@@ -30,6 +33,11 @@ class PayrollController extends Controller
         ])
             ->where('company_id', $companyId)
             ->when($period, fn($query) => $query->where('period', $period))
+            ->when($missingEmailOnly, function ($query) {
+                $query->whereHas('employee', function ($employee) {
+                    $employee->whereNull('email')->orWhere('email', '');
+                });
+            })
             ->when($search, function ($query) use ($search) {
 
                 $query->where(function ($q) use ($search) {
@@ -64,7 +72,20 @@ class PayrollController extends Controller
             ->orderByDesc('period')
             ->pluck('period');
 
-        return view('admin.payrolls.index', compact('payrolls', 'search', 'period', 'periods'));
+        $missingEmployeeEmailCount = Employee::where('company_id', $companyId)
+            ->where(function ($query) {
+                $query->whereNull('email')->orWhere('email', '');
+            })
+            ->count();
+
+        return view('admin.payrolls.index', compact(
+            'payrolls',
+            'search',
+            'period',
+            'periods',
+            'missingEmailOnly',
+            'missingEmployeeEmailCount'
+        ));
     }
 
     public function create(Request $request)
@@ -295,6 +316,27 @@ class PayrollController extends Controller
         $query = (clone $baseQuery)
             ->where('take_home_pay', '>', 0);
 
+        $missingEmailCount = (clone $query)
+            ->whereHas('employee', function ($employee) {
+                $employee->whereNull('email')->orWhere('email', '');
+            })
+            ->count();
+
+        if ($missingEmailCount > 0) {
+            (clone $query)
+                ->whereHas('employee', function ($employee) {
+                    $employee->whereNull('email')->orWhere('email', '');
+                })
+                ->update([
+                    'email_status' => 'skipped',
+                    'email_error' => 'Email karyawan belum diisi.',
+                ]);
+        }
+
+        $query->whereHas('employee', function ($employee) {
+            $employee->whereNotNull('email')->where('email', '!=', '');
+        });
+
         $payrollCount = $query->count();
 
         if ($payrollCount === 0) {
@@ -302,6 +344,10 @@ class PayrollController extends Controller
 
             if ($skippedZeroCount > 0) {
                 $message = "{$skippedZeroCount} payroll dilewati karena total gaji bersih 0. Tidak ada email yang dimasukkan ke antrean.";
+            }
+
+            if ($missingEmailCount > 0) {
+                $message = "{$missingEmailCount} payroll dilewati karena email karyawan belum diisi. Lengkapi email di modul Karyawan sebelum mengirim slip gaji.";
             }
 
             return redirect()->route('admin.payrolls.index')
@@ -339,6 +385,10 @@ class PayrollController extends Controller
 
             if ($skippedZeroCount > 0) {
                 $message .= " {$skippedZeroCount} payroll nominal 0 dilewati.";
+            }
+
+            if ($missingEmailCount > 0) {
+                $message .= " {$missingEmailCount} payroll tanpa email dilewati. Lengkapi email di modul Karyawan terlebih dahulu.";
             }
 
             return redirect()
@@ -381,6 +431,10 @@ class PayrollController extends Controller
 
         if ($skippedZeroCount > 0) {
             $message .= " {$skippedZeroCount} payroll nominal 0 dilewati.";
+        }
+
+        if ($missingEmailCount > 0) {
+            $message .= " {$missingEmailCount} payroll tanpa email dilewati. Lengkapi email di modul Karyawan terlebih dahulu.";
         }
 
         return redirect()
@@ -472,7 +526,20 @@ class PayrollController extends Controller
     {
         try {
             $companyId = $request->user()->company_id;
-            $data = $request->validate(['period' => ['required', 'string', 'max:255']]);
+            $data = $request->validate([
+                'period' => ['required', 'string', 'max:255'],
+                'confirmation' => ['required', 'in:Delete Periode'],
+                'current_password' => ['required', 'string'],
+            ], [
+                'confirmation.in' => 'Ketik "Delete Periode" untuk mengonfirmasi penghapusan.',
+            ]);
+
+            if (! Hash::check($data['current_password'], $request->user()->password)) {
+                return back()
+                    ->withInput($request->except('current_password'))
+                    ->withErrors(['current_password' => 'Password admin tidak sesuai. Payroll tidak dihapus.']);
+            }
+
             $payrolls = Payroll::where('company_id', $companyId)
                 ->where('period', $data['period'])
                 ->get(['id', 'pdf_path']);
@@ -501,6 +568,8 @@ class PayrollController extends Controller
                     'status',
                     "Payroll periode {$data['period']} berhasil dihapus ({$payrollCount} data). Riwayat periode lain tetap tersimpan."
                 );
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (\Throwable $e) {
 
             if (DB::transactionLevel() > 0) {

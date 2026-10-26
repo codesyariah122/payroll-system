@@ -27,7 +27,8 @@ class EmployeeRequest extends FormRequest
             ],
             'name' => ['required', 'string', 'max:255'],
             'email' => [
-                'required',
+                Rule::requiredIf(fn() => $this->boolean('create_user') || $employee?->user !== null),
+                'nullable',
                 'email',
                 'max:255',
                 Rule::unique('employees', 'email')->ignore($employee?->id),
@@ -43,7 +44,7 @@ class EmployeeRequest extends FormRequest
             'status' => ['required', Rule::in(['active', 'inactive'])],
             'create_user' => ['nullable', 'boolean'],
             'password' => [
-                Rule::requiredIf(fn () => $this->boolean('create_user') && ! $employee?->user),
+                Rule::requiredIf(fn() => $this->boolean('create_user') && ! $employee?->user),
                 'nullable',
                 'confirmed',
                 Password::defaults(),

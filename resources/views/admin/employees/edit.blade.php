@@ -23,8 +23,7 @@
                         <div>
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Email</label>
                             <input type="email" name="email" value="{{ old('email', $employee->email) }}"
-                                class="mt-2 block w-full rounded-lg border-gray-300 bg-white text-gray-900 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
-                                required>
+                                class="mt-2 block w-full rounded-lg border-gray-300 bg-white text-gray-900 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100">
                             @error('email')
                                 <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
                             @enderror
@@ -97,13 +96,15 @@
                                 <input type="password" name="password"
                                     class="mt-2 block w-full rounded-lg border-gray-300 bg-white text-gray-900 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
                                     autocomplete="new-password">
-                                <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">Kosongkan jika tidak ingin mengubah password akun login.</p>
+                                <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">Kosongkan jika tidak ingin
+                                    mengubah password akun login.</p>
                                 @error('password')
                                     <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
                                 @enderror
                             </div>
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Konfirmasi Password Baru</label>
+                                <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Konfirmasi
+                                    Password Baru</label>
                                 <input type="password" name="password_confirmation"
                                     class="mt-2 block w-full rounded-lg border-gray-300 bg-white text-gray-900 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
                                     autocomplete="new-password">
@@ -112,14 +113,17 @@
                                 @enderror
                             </div>
                         @else
-                            <div class="lg:col-span-2 rounded-xl border border-indigo-200 bg-indigo-50 p-4 dark:border-indigo-500/20 dark:bg-indigo-500/10">
+                            <div
+                                class="lg:col-span-2 rounded-xl border border-indigo-200 bg-indigo-50 p-4 dark:border-indigo-500/20 dark:bg-indigo-500/10">
                                 <label class="flex items-start gap-3">
                                     <input type="checkbox" name="create_user" value="1" x-model="createUser"
                                         class="mt-1 rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900">
                                     <span>
-                                        <span class="block text-sm font-semibold text-gray-800 dark:text-gray-100">Buat akun login untuk karyawan ini</span>
+                                        <span class="block text-sm font-semibold text-gray-800 dark:text-gray-100">Buat
+                                            akun login untuk karyawan ini</span>
                                         <span class="mt-1 block text-sm leading-6 text-gray-600 dark:text-gray-300">
-                                            Employee ini hanya master data payroll. Aktifkan jika karyawan perlu akses dashboard.
+                                            Employee ini hanya master data payroll. Aktifkan jika karyawan perlu akses
+                                            dashboard.
                                         </span>
                                     </span>
                                 </label>
@@ -128,17 +132,20 @@
                                 @enderror
                             </div>
                             <div x-show="createUser" style="display: none;">
-                                <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Password Akun</label>
+                                <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Password
+                                    Akun</label>
                                 <input type="password" name="password"
                                     class="mt-2 block w-full rounded-lg border-gray-300 bg-white text-gray-900 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
                                     autocomplete="new-password">
-                                <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">Minimal 8 karakter, wajib huruf besar-kecil dan angka.</p>
+                                <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">Minimal 8 karakter, wajib huruf
+                                    besar-kecil dan angka.</p>
                                 @error('password')
                                     <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
                                 @enderror
                             </div>
                             <div x-show="createUser" style="display: none;">
-                                <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Konfirmasi Password</label>
+                                <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Konfirmasi
+                                    Password</label>
                                 <input type="password" name="password_confirmation"
                                     class="mt-2 block w-full rounded-lg border-gray-300 bg-white text-gray-900 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
                                     autocomplete="new-password">

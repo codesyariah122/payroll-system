@@ -92,22 +92,18 @@ class EmployeeImport implements ToCollection, WithHeadingRow, SkipsOnFailure, Sk
         foreach ($rows->filter(fn(Collection $row) => $row->filter()->isNotEmpty())->values() as $index => $row) {
 
             $email = strtolower(trim((string) $this->valueFromRow($row, self::EMAIL_ALIASES)));
-
-            if (empty($email)) {
-                $this->skippedCount++;
-
-                continue;
-            }
+            $nip = trim((string) $this->valueFromRow($row, self::NIP_ALIASES));
 
             // Hindari memasukkan alamat yang pasti akan menghasilkan bounce saat
-            // slip payroll dikirim dari mail server hosting.
-            if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            // slip payroll dikirim dari mail server hosting. Email kosong tetap
+            // boleh diimpor; admin dapat melengkapinya dari modul Karyawan.
+            if ($email !== '' && ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 $this->skippedCount++;
 
                 continue;
             }
 
-            if (Employee::where('email', $email)->where('company_id', '!=', $this->company->id)->exists()) {
+            if ($email !== '' && Employee::where('email', $email)->where('company_id', '!=', $this->company->id)->exists()) {
                 $this->skippedCount++;
 
                 continue;
@@ -124,21 +120,32 @@ class EmployeeImport implements ToCollection, WithHeadingRow, SkipsOnFailure, Sk
             $department = $this->department($departmentName);
             $position = $this->position($positionName);
 
-            $employee = Employee::where('company_id', $this->company->id)
-                ->where('email', $email)
-                ->first();
+            $employee = $nip !== ''
+                ? Employee::where('company_id', $this->company->id)->where('nip', $nip)->first()
+                : null;
 
-            if (! $employee && Employee::where('email', $email)->exists()) {
+            if (! $employee && $email !== '') {
+                $employee = Employee::where('company_id', $this->company->id)
+                    ->where('email', $email)
+                    ->first();
+            }
+
+            if (! $employee && $email !== '' && Employee::where('email', $email)->exists()) {
                 $this->skippedCount++;
 
                 continue;
             }
 
-            $employee ??= new Employee(['email' => $email]);
+            if (! $employee && $nip !== '' && Employee::where('nip', $nip)->exists()) {
+                $this->skippedCount++;
 
-            if (! $employee->exists) {
-                $nip = trim((string) $this->valueFromRow($row, self::NIP_ALIASES));
+                continue;
+            }
 
+            $employee ??= new Employee();
+            $isNewEmployee = ! $employee->exists;
+
+            if ($isNewEmployee) {
                 $employee->nip = $nip !== '' && ! isset($this->usedNips[$nip])
                     ? $this->rememberNip($nip)
                     : $this->generateUniqueNip();
@@ -152,7 +159,10 @@ class EmployeeImport implements ToCollection, WithHeadingRow, SkipsOnFailure, Sk
             $employee->department_id = $department->id;
             $employee->position_id = $position->id;
             $employee->name = $name;
-            $employee->email = $email;
+            // Jangan menimpa email lama dengan nilai kosong saat import payroll berikutnya.
+            if ($email !== '' || $isNewEmployee) {
+                $employee->email = $email !== '' ? $email : null;
+            }
             $employee->phone = trim((string) ($this->valueFromRow($row, self::PHONE_ALIASES) ?? $employee->phone ?? ''));
             $employee->address = trim((string) ($this->valueFromRow($row, self::ADDRESS_ALIASES) ?? $employee->address ?? ''));
 

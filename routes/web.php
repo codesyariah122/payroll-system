@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Artisan;
 use App\Models\Payroll;
 use App\Jobs\SendPayrollSlipEmailJob;
+use Symfony\Component\Process\Process;
 
 Route::get('/', function () {
     return view('welcome');
@@ -114,6 +115,68 @@ Route::get('/clear-config', function () {
     return 'Config cleared';
 });
 
+// Khusus shared hosting tanpa terminal. Hanya menjalankan migration pending,
+// bukan command Artisan bebas. Token disimpan di .env, bukan di source code.
+Route::get('/deploy-migrate/{key}', function (string $key) {
+    // Fallback env diperlukan untuk deployment shared hosting saat file config
+    // baru belum ikut terunggah, setelah /clear-config dijalankan.
+    $deploymentKey = config('deployment.migrate_key') ?: env('DEPLOY_MIGRATE_KEY');
+
+    abort_unless(
+        is_string($deploymentKey)
+            && $deploymentKey !== ''
+            && hash_equals($deploymentKey, $key),
+        404
+    );
+
+    $exitCode = Artisan::call('migrate', ['--force' => true]);
+    $migrationOutput = Artisan::output();
+
+    if ($exitCode !== 0) {
+        return response('<pre>MIGRATION GAGAL:' . PHP_EOL . e($migrationOutput) . '</pre>', 500);
+    }
+
+    Artisan::call('config:clear');
+    Artisan::call('route:clear');
+    Artisan::call('view:clear');
+
+    return response('<pre>MIGRATION BERHASIL:' . PHP_EOL . e($migrationOutput) . '</pre>');
+})->where('key', '[A-Za-z0-9_-]+')->middleware('throttle:6,1');
+
+// Khusus shared hosting yang menyediakan Node.js. Perintah dikunci hanya ke
+// `npm run build`; tidak ada input command dari URL.
+Route::get('/deploy-build/{key}', function (string $key) {
+    $deploymentKey = config('deployment.migrate_key') ?: env('DEPLOY_MIGRATE_KEY');
+
+    abort_unless(
+        is_string($deploymentKey)
+            && $deploymentKey !== ''
+            && hash_equals($deploymentKey, $key),
+        404
+    );
+
+    try {
+        $process = new Process(
+            [(string) config('deployment.npm_binary', 'npm'), 'run', 'build'],
+            base_path(),
+            timeout: 600
+        );
+        $process->run();
+
+        $output = trim($process->getOutput() . PHP_EOL . $process->getErrorOutput());
+
+        if (! $process->isSuccessful()) {
+            return response('<pre>BUILD GAGAL:' . PHP_EOL . e($output) . '</pre>', 500);
+        }
+
+        Artisan::call('view:clear');
+
+        return response('<pre>BUILD BERHASIL:' . PHP_EOL . e($output) . '</pre>');
+    } catch (\Throwable $exception) {
+        return response('<pre>BUILD TIDAK DAPAT DIJALANKAN:' . PHP_EOL . e($exception->getMessage()) . '</pre>', 500);
+    }
+})->where('key', '[A-Za-z0-9_-]+')->middleware('throttle:3,10');
+
 Route::get('/debug-server', function () {
     return response()->json([
         'php' => PHP_VERSION,
@@ -173,6 +236,31 @@ Route::get('/cleanup-employee-users-20260802/{key}', function ($key) {
     Artisan::call('optimize:clear');
 
     return response('<pre>' . e(Artisan::output()) . '</pre>');
+});
+
+Route::get('/admin/payrolls/cancel-queue', function () {
+    // Pastikan worker sudah berhenti sebelum menjalankan ini.
+    $remainingJobs = DB::table('jobs')
+        ->where('queue', 'default')
+        ->count();
+
+    if ($remainingJobs > 0) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Masih ada job dalam antrean.',
+        ], 409);
+    }
+
+    $updated = Payroll::where('email_status', 'queued')
+        ->update([
+            'email_status' => 'pending',
+            'email_error' => null,
+        ]);
+
+    return response()->json([
+        'success' => true,
+        'reset_payrolls' => $updated,
+    ]);
 });
 
 Route::middleware(['auth'])->group(function () {

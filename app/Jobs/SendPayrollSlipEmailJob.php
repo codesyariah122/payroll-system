@@ -64,6 +64,22 @@ class SendPayrollSlipEmailJob implements ShouldQueue
                 return;
             }
 
+            $recipient = $this->recipientOverride ?: $payroll->employee?->email;
+
+            if (blank($recipient)) {
+                Payroll::where('id', $payroll->id)
+                    ->update([
+                        'email_status' => 'skipped',
+                        'email_error' => 'Email karyawan belum diisi.',
+                    ]);
+
+                Log::info('PAYROLL EMAIL SKIPPED MISSING RECIPIENT', [
+                    'payroll_id' => $payroll->id,
+                ]);
+
+                return;
+            }
+
             $updated = Payroll::where('id', $payroll->id)
                 ->where(function ($query) {
                     $query->whereNull('email_status')
@@ -88,8 +104,6 @@ class SendPayrollSlipEmailJob implements ShouldQueue
             Log::info('BEFORE SEND', [
                 'payroll_id' => $payroll->id,
             ]);
-
-            $recipient = $this->recipientOverride ?: $payroll->employee->email;
 
             Mail::to($recipient)
                 ->send(new PayrollSlipMail($payroll));

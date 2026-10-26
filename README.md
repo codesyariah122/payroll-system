@@ -294,4 +294,30 @@ php artisan db:seed --class=AdminCompanySeeder
 
 Untuk mail server hosting, isi konfigurasi SMTP di `.env` memakai contoh pada `.env.example`, lalu jalankan `php artisan optimize:clear`. `MAIL_FROM_ADDRESS` harus merupakan mailbox yang benar-benar dibuat di hosting, dan domainnya sebaiknya memiliki SPF/DKIM aktif. Email slip memuat identitas karyawan dan periode, serta melampirkan PDF payroll. Sistem juga mengirim salinan BCC beserta PDF ke `PAYROLL_AUDIT_EMAIL` (default-nya adalah mailbox pengirim) sebagai arsip inbox internal.
 
+#### Migration tanpa terminal shared hosting
+
+Tambahkan token acak panjang ke `.env` hosting:
+
+```dotenv
+DEPLOY_MIGRATE_KEY=ganti-dengan-token-rahasia-acak
+```
+
+Setelah mengunggah file migration dan kode terbaru, buka `/clear-config`, lalu buka:
+
+```text
+https://domain-anda.com/deploy-migrate/ganti-dengan-token-rahasia-acak
+```
+
+Route ini hanya menjalankan `php artisan migrate --force` untuk migration yang belum pernah dijalankan, kemudian membersihkan cache konfigurasi, route, dan view. Jangan bagikan URL tersebut; rotasi token setelah deployment selesai.
+
+#### Build aset frontend dari browser
+
+Jika paket shared hosting menyediakan Node.js/npm dan folder `node_modules` telah tersedia, gunakan token yang sama untuk menjalankan build aset:
+
+```text
+https://domain-anda.com/deploy-build/ganti-dengan-token-rahasia-acak
+```
+
+Route ini hanya menjalankan `npm run build` dari root proyek. Bila output menyatakan npm tidak ditemukan atau proses shell diblokir oleh provider, jalankan `npm run build` secara lokal lalu upload seluruh folder `public/build` ke hosting.
+
 Pengiriman diproses melalui queue. Di shared hosting, jalankan worker terus-menerus (Supervisor) atau cron setiap menit: `php artisan queue:work --stop-when-empty --tries=3`.
