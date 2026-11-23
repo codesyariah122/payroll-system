@@ -141,10 +141,12 @@ class PayrollController extends Controller
         $this->authorizeCompany($request, $payroll);
 
         $data = $payrollService->normalizePayrollData($request->validated());
-        Employee::where('company_id', $request->user()->company_id)->findOrFail($data['employee_id']);
+        $employee = Employee::where('company_id', $request->user()->company_id)->findOrFail($data['employee_id']);
 
-        $payroll->update([
+        $payroll->fill([
             'employee_id' => $data['employee_id'],
+            'position_name' => $payroll->employee_id !== (int) $data['employee_id'] ? $employee->position?->name : $payroll->position_name,
+            'department_name' => $payroll->employee_id !== (int) $data['employee_id'] ? $employee->department?->name : $payroll->department_name,
             'period' => $data['period'],
             'target_work_days' => $data['target_work_days'],
             'work_days' => $data['work_days'],
@@ -175,6 +177,18 @@ class PayrollController extends Controller
             'deduction' => $data['deduction'],
             'total_salary' => $data['total_salary'],
         ]);
+
+        if ($payroll->isDirty()) {
+            // Status pengiriman sebelumnya tidak mewakili isi slip hasil revisi.
+            $payroll->fill([
+                'pdf_path' => null,
+                'email_status' => 'pending',
+                'email_error' => null,
+                'email_sent_at' => null,
+            ]);
+        }
+        $payroll->save();
+        $payroll->unsetRelation('employee');
 
         $payroll->pdf_path = $payrollService->getPdfService()->generate($payroll);
         $payroll->save();
@@ -227,7 +241,7 @@ class PayrollController extends Controller
     public function export(Request $request)
     {
         return Excel::download(
-            new PayrollExport($request->user()->company_id),
+            new PayrollExport($request->user()->company_id, $request->string('period')->trim()->toString()),
             'payroll-data.xlsx'
         );
     }

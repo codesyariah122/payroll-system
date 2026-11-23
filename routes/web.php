@@ -292,6 +292,9 @@ Route::middleware(['auth'])->group(function () {
             ]);
         })->name('payrolls.queue-status');
 
+        Route::get('payroll-history', [\App\Http\Controllers\PayrollHistoryController::class, 'index'])
+            ->name('payroll-history.index');
+
         // CUSTOM ROUTES DULU
         Route::get('payrolls/import', [PayrollController::class, 'import'])
             ->name('payrolls.import');

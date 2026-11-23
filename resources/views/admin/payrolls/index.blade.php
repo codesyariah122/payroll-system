@@ -14,6 +14,7 @@
             </div>
 
             <div class="flex shrink-0 flex-wrap items-center gap-2">
+                <a href="{{ route('admin.payroll-history.index') }}" class="inline-flex items-center rounded-2xl border border-indigo-500/20 bg-indigo-500/10 px-5 py-3 text-sm font-semibold text-indigo-300 transition hover:bg-indigo-500/20 hover:text-white">Riwayat Payroll</a>
 
                 <a href="{{ route('admin.payrolls.export') }}"
                     class="inline-flex items-center gap-2 rounded-2xl border border-emerald-500/20 bg-emerald-500/10 px-5 py-3 text-sm font-semibold text-emerald-300 shadow-lg shadow-emerald-500/10 transition-all duration-200 hover:-translate-y-0.5 hover:bg-emerald-500/20 hover:text-white">

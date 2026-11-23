@@ -177,6 +177,24 @@
                                 </span>
                                 <span x-show="!sidebarCollapsed">{{ __('Payroll') }}</span>
                             </a>
+                            <a href="{{ route('admin.payroll-history.index') }}"
+                                class="flex items-center rounded-3xl px-4 py-3 text-sm font-semibold transition {{ request()->routeIs('admin.payroll-history.*') ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-200 hover:bg-slate-800/80 hover:text-white' }}"
+                                :class="sidebarCollapsed ? 'justify-center px-2' : ''">
+                                <span
+                                    class="inline-flex items-center justify-center shrink-0
+    w-11 h-11 rounded-2xl
+    text-indigo-400 bg-indigo-500/10
+    ring-1 ring-indigo-500/20
+    transition-all duration-200"
+                                    :class="sidebarCollapsed ? 'mx-auto' : 'mr-3'">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24"
+                                        fill="none" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M3 12a9 9 0 109-9 9 9 0 00-6.36 2.64L3 8m0-5v5h5m4 0v5l3 2" />
+                                    </svg>
+                                </span>
+                                <span x-show="!sidebarCollapsed">{{ __('Riwayat Payroll') }}</span>
+                            </a>
                             <a href="{{ route('admin.payroll-templates.index') }}"
                                 class="flex items-center rounded-3xl px-4 py-3 text-sm font-semibold transition {{ request()->routeIs('admin.payroll-templates.*') ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-200 hover:bg-slate-800/80 hover:text-white' }}"
                                 :class="sidebarCollapsed ? 'justify-center px-2' : ''">

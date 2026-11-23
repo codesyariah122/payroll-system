@@ -9,12 +9,13 @@ use Maatwebsite\Excel\Concerns\WithHeadings;
 
 class PayrollExport implements FromCollection, WithHeadings
 {
-    public function __construct(protected int $companyId) {}
+    public function __construct(protected int $companyId, protected ?string $period = null) {}
 
     public function collection()
     {
         return Payroll::with(['employee.department', 'employee.position'])
             ->where('company_id', $this->companyId)
+            ->when($this->period, fn ($query) => $query->where('period', $this->period))
             ->get()
             ->values()
             ->map(function ($payroll, $index) {
