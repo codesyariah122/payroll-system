@@ -6,6 +6,7 @@ use App\Models\Company;
 use App\Models\Employee;
 use App\Services\PayrollService;
 use App\Support\OrganizationLookup;
+use App\Support\PayrollNumberParser;
 use App\Support\PayrollSlipFormat;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -365,23 +366,6 @@ class PayrollImport implements
 
     protected function numberValue(mixed $value): float
     {
-        if (is_numeric($value)) {
-            return floatval($value);
-        }
-
-        $value = preg_replace('/[^0-9,.-]/', '', (string) $value);
-
-        if (str_contains($value, ',') && str_contains($value, '.')) {
-
-            $value = str_replace('.', '', $value);
-            $value = str_replace(',', '.', $value);
-        } elseif (str_contains($value, ',')) {
-
-            $value = str_replace(',', '.', $value);
-        }
-
-        return is_numeric($value)
-            ? floatval($value)
-            : 0;
+        return PayrollNumberParser::parse($value);
     }
 }

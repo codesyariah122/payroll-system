@@ -72,7 +72,7 @@ class EmployeeController extends Controller
         $message = "Data karyawan berhasil diimpor: {$summary['imported']} data dibuat/diperbarui.";
 
         if ($summary['skipped'] > 0) {
-            $message .= " {$summary['skipped']} baris dilewati karena data duplikat lintas perusahaan atau format email tidak valid.";
+            $message .= " {$summary['skipped']} baris dilewati karena email tidak valid/duplikat lintas perusahaan atau identitas karyawan tidak dapat dipastikan.";
         }
 
         if (($summary['payroll']['payroll_data_detected'] ?? false) === true) {

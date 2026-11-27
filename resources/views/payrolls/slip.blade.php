@@ -184,7 +184,7 @@
                     Factory: Jalan Pasir Impun Mandalajati Kota Bandung 40194 Indonesia
                     <br>
 
-                    Telp. 0877-2983-7101
+                    Telp. +62 851-6983-9412
 
                 </div>
 

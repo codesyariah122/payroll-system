@@ -9,6 +9,7 @@ use App\Models\Payroll;
 use App\Models\Position;
 use App\Services\PayrollService;
 use App\Support\OrganizationLookup;
+use App\Support\PayrollNumberParser;
 use App\Support\PayrollSlipFormat;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Imports\HeadingRowFormatter;
@@ -140,6 +141,16 @@ class EmployeeImport implements ToCollection, WithHeadingRow, SkipsOnFailure, Sk
                 $this->skippedCount++;
 
                 continue;
+            }
+
+            if (! $employee && $email === '' && $nip === '' && $name !== '' && $name !== 'Unknown') {
+                [$employee, $ambiguousName] = $this->findExistingEmployeeByName($name, $row);
+
+                if ($ambiguousName) {
+                    $this->skippedCount++;
+
+                    continue;
+                }
             }
 
             $employee ??= new Employee();
@@ -359,20 +370,7 @@ class EmployeeImport implements ToCollection, WithHeadingRow, SkipsOnFailure, Sk
 
     protected function numberValue(mixed $value): float
     {
-        if (is_numeric($value)) {
-            return (float) $value;
-        }
-
-        $value = preg_replace('/[^0-9,.-]/', '', (string) $value);
-
-        if (str_contains($value, ',') && str_contains($value, '.')) {
-            $value = str_replace('.', '', $value);
-            $value = str_replace(',', '.', $value);
-        } elseif (str_contains($value, ',')) {
-            $value = str_replace(',', '.', $value);
-        }
-
-        return is_numeric($value) ? (float) $value : 0;
+        return PayrollNumberParser::parse($value);
     }
 
     protected function dateValue(mixed $value): ?string
@@ -406,5 +404,41 @@ class EmployeeImport implements ToCollection, WithHeadingRow, SkipsOnFailure, Sk
         } while (isset($this->usedNips[$nip]));
 
         return $this->rememberNip($nip);
+    }
+
+    /**
+     * Resolve rows without NIP/email by exact name only when the match is safe.
+     * On re-import, an existing payroll for this row's period disambiguates a
+     * duplicate created by an earlier import. Ambiguous names are skipped.
+     *
+     * @return array{0: ?Employee, 1: bool}
+     */
+    private function findExistingEmployeeByName(string $name, Collection $row): array
+    {
+        $matches = Employee::where('company_id', $this->company->id)
+            ->whereRaw('LOWER(TRIM(name)) = ?', [OrganizationLookup::normalizeName($name)])
+            ->get();
+
+        if ($matches->count() <= 1) {
+            return [$matches->first(), false];
+        }
+
+        $period = trim((string) $this->valueFromRow($row, PayrollSlipFormat::IMPORT_ALIASES['period']));
+
+        if ($period !== '') {
+            $employeeIdsWithPeriodPayroll = Payroll::where('company_id', $this->company->id)
+                ->where('period', $period)
+                ->whereIn('employee_id', $matches->pluck('id'))
+                ->pluck('employee_id')
+                ->unique();
+
+            $periodMatches = $matches->whereIn('id', $employeeIdsWithPeriodPayroll);
+
+            if ($periodMatches->count() === 1) {
+                return [$periodMatches->first(), false];
+            }
+        }
+
+        return [null, true];
     }
 }
